@@ -55,4 +55,17 @@ public class OrdemServico {
                 .map(ItemServico::getSubtotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
+
+    public BigDecimal getCustoTotal() {
+        return itens.stream()
+                .map(ItemServico::getCustoTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    public BigDecimal getLucro() {
+        BigDecimal venda = itens.stream()
+                .map(ItemServico::getSubtotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return venda.subtract(getCustoTotal());
+    }
 }
