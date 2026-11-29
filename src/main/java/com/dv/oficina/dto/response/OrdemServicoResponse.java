@@ -16,5 +16,7 @@ public record OrdemServicoResponse(
         String observacoes,
         LocalDateTime dataAbertura,
         List<ItemResponse> itens,
-        BigDecimal valorTotal
+        BigDecimal valorTotal,
+        BigDecimal custoTotal,
+        BigDecimal lucro
 ) {}

@@ -1,9 +1,11 @@
 package com.dv.oficina.service;
 
-import com.dv.oficina.dto.request.ItemRequest;
 import com.dv.oficina.dto.request.OrdemServicoRequest;
+import com.dv.oficina.dto.request.PecaRequest;
+import com.dv.oficina.dto.request.ServicoRequest;
 import com.dv.oficina.dto.response.OrdemServicoResponse;
 import com.dv.oficina.model.Cliente;
+import com.dv.oficina.model.ItemServico;
 import com.dv.oficina.model.OrdemServico;
 import com.dv.oficina.model.TipoItem;
 import com.dv.oficina.repository.ClienteRepository;
@@ -38,7 +40,7 @@ class OrdemServicoServiceTest {
                 .thenReturn(Optional.of(cliente("Maria", "41999990000")));
         salvarOsRetornandoOMesmoObjeto();
 
-        service.criar(request("Maria", "(41) 99999-0000", "abc1d23", null, null, itemSimples()));
+        service.criar(request("Maria", "(41) 99999-0000", "abc1d23", null, null, servicoSimples()));
 
         verify(clienteRepository).findByTelefone("41999990000");
     }
@@ -50,7 +52,7 @@ class OrdemServicoServiceTest {
         salvarOsRetornandoOMesmoObjeto();
 
         OrdemServicoResponse resposta = service.criar(
-                request("Nome Diferente", "41999990000", "abc1d23", null, null, itemSimples()));
+                request("Nome Diferente", "41999990000", "abc1d23", null, null, servicoSimples()));
 
         verify(clienteRepository, never()).save(any());
         assertThat(resposta.nomeCliente()).isEqualTo("Maria");
@@ -62,7 +64,7 @@ class OrdemServicoServiceTest {
         when(clienteRepository.save(any(Cliente.class))).thenAnswer(inv -> inv.getArgument(0));
         salvarOsRetornandoOMesmoObjeto();
 
-        service.criar(request("  Joao  ", "(41) 99999-0000", "abc1d23", null, null, itemSimples()));
+        service.criar(request("  Joao  ", "(41) 99999-0000", "abc1d23", null, null, servicoSimples()));
 
         ArgumentCaptor<Cliente> captor = ArgumentCaptor.forClass(Cliente.class);
         verify(clienteRepository).save(captor.capture());
@@ -77,7 +79,7 @@ class OrdemServicoServiceTest {
         salvarOsRetornandoOMesmoObjeto();
 
         OrdemServicoResponse resposta = service.criar(
-                request("Maria", "41999990000", "  abc1d23 ", null, null, itemSimples()));
+                request("Maria", "41999990000", "  abc1d23 ", null, null, servicoSimples()));
 
         assertThat(resposta.placa()).isEqualTo("ABC1D23");
     }
@@ -88,7 +90,7 @@ class OrdemServicoServiceTest {
                 .thenReturn(Optional.of(cliente("Maria", "41999990000")));
         salvarOsRetornandoOMesmoObjeto();
 
-        service.criar(request("Maria", "41999990000", "abc1d23", "   ", "", itemSimples()));
+        service.criar(request("Maria", "41999990000", "abc1d23", "   ", "", servicoSimples()));
 
         ArgumentCaptor<OrdemServico> captor = ArgumentCaptor.forClass(OrdemServico.class);
         verify(ordemServicoRepository).save(captor.capture());
@@ -102,12 +104,52 @@ class OrdemServicoServiceTest {
                 .thenReturn(Optional.of(cliente("Maria", "41999990000")));
         salvarOsRetornandoOMesmoObjeto();
 
-        OrdemServicoResponse resposta = service.criar(request(
-                "Maria", "41999990000", "abc1d23", null, null,
-                new ItemRequest(TipoItem.SERVICO, "Alinhamento", 1, new BigDecimal("80.00")),
-                new ItemRequest(TipoItem.PECA, "Pastilha", 2, new BigDecimal("35.50"))));
+        OrdemServicoResponse resposta = service.criar(requestCompleto(
+                List.of(new PecaRequest("Pastilha", "PS-10", 2,
+                        new BigDecimal("20.00"), new BigDecimal("35.50"), null)),
+                List.of(new ServicoRequest("Alinhamento", 1, new BigDecimal("80.00")))));
 
         assertThat(resposta.valorTotal()).isEqualByComparingTo("151.00");
+    }
+
+    @Test
+    void pecaSemCodigoRecebeCodigoGenerico000() {
+        when(clienteRepository.findByTelefone("41999990000"))
+                .thenReturn(Optional.of(cliente("Maria", "41999990000")));
+        salvarOsRetornandoOMesmoObjeto();
+
+        service.criar(requestCompleto(
+                List.of(new PecaRequest("Válvula", "  ", 1,
+                        new BigDecimal("3.00"), new BigDecimal("7.50"), "  ")),
+                List.of()));
+
+        ItemServico item = osSalva().getItens().get(0);
+        assertThat(item.getTipo()).isEqualTo(TipoItem.PECA);
+        assertThat(item.getCodigo()).isEqualTo("000");
+        assertThat(item.getNumeroNota()).isNull();
+        assertThat(item.getCustoUnitario()).isEqualByComparingTo("3.00");
+    }
+
+    @Test
+    void custoETotalDeCustoELucroSaoCalculadosNoServidor() {
+        when(clienteRepository.findByTelefone("41999990000"))
+                .thenReturn(Optional.of(cliente("Maria", "41999990000")));
+        salvarOsRetornandoOMesmoObjeto();
+
+        OrdemServicoResponse resposta = service.criar(requestCompleto(
+                List.of(new PecaRequest("Pneu", "PN-1", 2,
+                        new BigDecimal("60.00"), new BigDecimal("100.00"), "NF-1")),
+                List.of(new ServicoRequest("Montagem", 1, new BigDecimal("50.00")))));
+
+        assertThat(resposta.valorTotal()).isEqualByComparingTo("250.00");
+        assertThat(resposta.custoTotal()).isEqualByComparingTo("120.00");
+        assertThat(resposta.lucro()).isEqualByComparingTo("130.00");
+    }
+
+    private OrdemServico osSalva() {
+        ArgumentCaptor<OrdemServico> captor = ArgumentCaptor.forClass(OrdemServico.class);
+        verify(ordemServicoRepository).save(captor.capture());
+        return captor.getValue();
     }
 
     private void salvarOsRetornandoOMesmoObjeto() {
@@ -122,12 +164,20 @@ class OrdemServicoServiceTest {
         return c;
     }
 
-    private ItemRequest itemSimples() {
-        return new ItemRequest(TipoItem.SERVICO, "Alinhamento", 1, new BigDecimal("100.00"));
+    private ServicoRequest servicoSimples() {
+        return new ServicoRequest("Alinhamento", 1, new BigDecimal("100.00"));
     }
 
     private OrdemServicoRequest request(String nome, String telefone, String placa,
-                                        String modelo, String observacoes, ItemRequest... itens) {
-        return new OrdemServicoRequest(nome, telefone, placa, modelo, null, observacoes, List.of(itens));
+                                        String modelo, String observacoes,
+                                        ServicoRequest... servicos) {
+        return new OrdemServicoRequest(nome, telefone, placa, modelo, null, observacoes,
+                List.of(), List.of(servicos));
+    }
+
+    private OrdemServicoRequest requestCompleto(List<PecaRequest> pecas,
+                                                List<ServicoRequest> servicos) {
+        return new OrdemServicoRequest("Maria", "41999990000", "abc1d23", null, null, null,
+                pecas, servicos);
     }
 }
