@@ -9,5 +9,8 @@ public record ItemResponse(
         String descricao,
         Integer quantidade,
         BigDecimal valorUnitario,
-        BigDecimal subtotal
+        BigDecimal subtotal,
+        String codigo,
+        BigDecimal custoUnitario,
+        String numeroNota
 ) {}

@@ -36,8 +36,26 @@ public class ItemServico {
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal valorUnitario;
 
+    @Column(length = 40)
+    private String codigo;
+
+    @Column(name = "custo_unitario", precision = 12, scale = 2)
+    private BigDecimal custoUnitario;
+
+    @Column(name = "numero_nota", length = 30)
+    private String numeroNota;
+
     public BigDecimal getSubtotal() {
         return valorUnitario
+                .multiply(BigDecimal.valueOf(quantidade))
+                .setScale(2, RoundingMode.HALF_UP);
+    }
+
+    public BigDecimal getCustoTotal() {
+        if (custoUnitario == null) {
+            return BigDecimal.ZERO;
+        }
+        return custoUnitario
                 .multiply(BigDecimal.valueOf(quantidade))
                 .setScale(2, RoundingMode.HALF_UP);
     }
