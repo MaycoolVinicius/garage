@@ -18,12 +18,14 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
 public class OrdemServicoService {
 
     private static final String CODIGO_GENERICO = "000";
+    private static final Locale PT_BR = Locale.of("pt", "BR");
 
     private final ClienteRepository clienteRepository;
     private final OrdemServicoRepository ordemServicoRepository;
@@ -35,15 +37,15 @@ public class OrdemServicoService {
         Cliente cliente = clienteRepository.findByTelefone(telefone)
                 .orElseGet(() -> {
                     Cliente novo = new Cliente();
-                    novo.setNome(request.nomeCliente().trim());
+                    novo.setNome(maiusculo(request.nomeCliente()));
                     novo.setTelefone(telefone);
                     return clienteRepository.save(novo);
                 });
 
         OrdemServico os = new OrdemServico();
         os.setCliente(cliente);
-        os.setPlaca(request.placa().trim().toUpperCase());
-        os.setModelo(textoOuNulo(request.modelo()));
+        os.setPlaca(normalizarPlaca(request.placa()));
+        os.setModelo(maiusculoOuNulo(request.modelo()));
         os.setKm(request.km());
         os.setObservacoes(textoOuNulo(request.observacoes()));
 
@@ -51,7 +53,7 @@ public class OrdemServicoService {
             request.pecas().forEach(p -> {
                 ItemServico item = new ItemServico();
                 item.setTipo(TipoItem.PECA);
-                item.setDescricao(p.descricao().trim());
+                item.setDescricao(maiusculo(p.descricao()));
                 item.setCodigo(codigoOuGenerico(p.codigo()));
                 item.setQuantidade(p.quantidade());
                 item.setCustoUnitario(p.custoUnitario());
@@ -65,7 +67,7 @@ public class OrdemServicoService {
             request.servicos().forEach(s -> {
                 ItemServico item = new ItemServico();
                 item.setTipo(TipoItem.SERVICO);
-                item.setDescricao(s.descricao().trim());
+                item.setDescricao(maiusculo(s.descricao()));
                 item.setQuantidade(s.quantidade());
                 item.setValorUnitario(s.valorUnitario());
                 os.adicionarItem(item);
@@ -136,8 +138,23 @@ public class OrdemServicoService {
         return (texto == null || texto.isBlank()) ? null : texto.trim();
     }
 
+    private String maiusculo(String texto) {
+        return texto.trim().toUpperCase(PT_BR);
+    }
+
+    private String maiusculoOuNulo(String texto) {
+        String limpo = textoOuNulo(texto);
+        return limpo == null ? null : limpo.toUpperCase(PT_BR);
+    }
+
+    private String normalizarPlaca(String placa) {
+        return placa.replaceAll("[^A-Za-z0-9]", "").toUpperCase(PT_BR);
+    }
+
     private String codigoOuGenerico(String codigo) {
-        return (codigo == null || codigo.isBlank()) ? CODIGO_GENERICO : codigo.trim();
+        return (codigo == null || codigo.isBlank())
+                ? CODIGO_GENERICO
+                : codigo.trim().toUpperCase(PT_BR);
     }
 
     private String apenasDigitos(String texto) {

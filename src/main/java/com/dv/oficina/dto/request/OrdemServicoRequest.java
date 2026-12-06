@@ -16,12 +16,15 @@ public record OrdemServicoRequest(
         @NotBlank @Size(max = 20)
         @Pattern(regexp = "^(?:\\D*\\d){10,11}\\D*$", message = "telefone deve ter 10 ou 11 dígitos")
         String telefone,
-        @NotBlank @Size(max = 10) String placa,
+        @NotBlank
+        @Pattern(regexp = "^\\s*[A-Za-z]{3}-?\\d[A-Za-z0-9]\\d{2}\\s*$",
+                message = "placa inválida: use 7 caracteres, ex.: ABC1D23")
+        String placa,
         @Size(max = 80) String modelo,
         @PositiveOrZero @Max(9_999_999) Integer km,
         @Size(max = 1000) String observacoes,
-        @Valid List<PecaRequest> pecas,
-        @Valid List<ServicoRequest> servicos
+        List<@Valid PecaRequest> pecas,
+        List<@Valid ServicoRequest> servicos
 ) {
 
         @AssertTrue(message = "informe ao menos uma peça ou um serviço")
