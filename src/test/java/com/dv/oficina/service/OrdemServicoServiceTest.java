@@ -68,7 +68,7 @@ class OrdemServicoServiceTest {
 
         ArgumentCaptor<Cliente> captor = ArgumentCaptor.forClass(Cliente.class);
         verify(clienteRepository).save(captor.capture());
-        assertThat(captor.getValue().getNome()).isEqualTo("Joao");
+        assertThat(captor.getValue().getNome()).isEqualTo("JOAO");
         assertThat(captor.getValue().getTelefone()).isEqualTo("41999990000");
     }
 
@@ -179,5 +179,26 @@ class OrdemServicoServiceTest {
                                                 List<ServicoRequest> servicos) {
         return new OrdemServicoRequest("Maria", "41999990000", "abc1d23", null, null, null,
                 pecas, servicos);
+    }
+
+    @Test
+    void nomeModeloEDescricoesSaoGravadosEmMaiusculas() {
+        when(clienteRepository.findByTelefone("41999990000")).thenReturn(Optional.empty());
+        when(clienteRepository.save(any(Cliente.class))).thenAnswer(inv -> inv.getArgument(0));
+        salvarOsRetornandoOMesmoObjeto();
+
+        service.criar(new OrdemServicoRequest(
+                "  joão da silva ", "41999990000", "abc-1d23", "gol 1.0 ação", null, null,
+                List.of(new PecaRequest("pastilha de freio", "ps-10", 1,
+                        new BigDecimal("20.00"), new BigDecimal("35.50"), null)),
+                List.of(new ServicoRequest("alinhamento", 1, new BigDecimal("80.00")))));
+
+        OrdemServico os = osSalva();
+        assertThat(os.getCliente().getNome()).isEqualTo("JOÃO DA SILVA");
+        assertThat(os.getPlaca()).isEqualTo("ABC1D23");
+        assertThat(os.getModelo()).isEqualTo("GOL 1.0 AÇÃO");
+        assertThat(os.getItens().get(0).getDescricao()).isEqualTo("PASTILHA DE FREIO");
+        assertThat(os.getItens().get(0).getCodigo()).isEqualTo("PS-10");
+        assertThat(os.getItens().get(1).getDescricao()).isEqualTo("ALINHAMENTO");
     }
 }
