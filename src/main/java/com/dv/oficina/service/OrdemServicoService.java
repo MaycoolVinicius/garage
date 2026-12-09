@@ -1,15 +1,16 @@
 package com.dv.oficina.service;
 
 import com.dv.oficina.dto.OrdemServicoResumo;
+import com.dv.oficina.dto.request.CancelarRequest;
+import com.dv.oficina.dto.request.EncerrarRequest;
 import com.dv.oficina.dto.request.OrdemServicoRequest;
+import com.dv.oficina.dto.request.RecebimentoRequest;
 import com.dv.oficina.dto.response.ItemResponse;
 import com.dv.oficina.dto.response.OrdemServicoResponse;
-import com.dv.oficina.model.Cliente;
-import com.dv.oficina.model.ItemServico;
-import com.dv.oficina.model.OrdemServico;
-import com.dv.oficina.model.TipoItem;
+import com.dv.oficina.model.*;
 import com.dv.oficina.repository.ClienteRepository;
 import com.dv.oficina.repository.OrdemServicoRepository;
+import com.dv.oficina.repository.OsHistoricoStatusRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -17,6 +18,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 
@@ -29,6 +32,7 @@ public class OrdemServicoService {
 
     private final ClienteRepository clienteRepository;
     private final OrdemServicoRepository ordemServicoRepository;
+    private final OsHistoricoStatusRepository historicoRepository;
 
     @Transactional
     public OrdemServicoResponse criar(OrdemServicoRequest request) {
@@ -79,13 +83,24 @@ public class OrdemServicoService {
         return paraResponse(ordemServicoRepository.save(os));
     }
 
-    @Transactional(readOnly = true)
-    public OrdemServicoResponse buscarPorId(Long id) {
-        OrdemServico os = ordemServicoRepository.findById(id)
+    private OrdemServico buscarEntidade(Long id) {
+        return ordemServicoRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Ordem de serviço não encontrada: " + id));
-        return paraResponse(os);
     }
+
+    @Transactional(readOnly = true)
+    public OrdemServicoResponse buscarPorId(Long id) {
+        return paraResponse(buscarEntidade(id));
+    }
+
+//    @Transactional(readOnly = true)
+//    public OrdemServicoResponse buscarPorId(Long id) {
+//        OrdemServico os = ordemServicoRepository.findById(id)
+//                .orElseThrow(() -> new ResponseStatusException(
+//                        HttpStatus.NOT_FOUND, "Ordem de serviço não encontrada: " + id));
+//        return paraResponse(os);
+//    }
 
     @Transactional(readOnly = true)
     public List<OrdemServicoResumo> listar(String busca) {
@@ -111,6 +126,54 @@ public class OrdemServicoService {
                 .toList();
     }
 
+    @Transactional
+    public OrdemServicoResponse encerrar(Long id, EncerrarRequest req) {
+        OrdemServico os = buscarEntidade(id);
+        StatusOs anterior = os.getStatus();
+        LocalDateTime agora = LocalDateTime.now();
+
+        if (req.aPrazo()) {
+            os.encerrarAPrazo(req.dataVencimento(), agora);
+        } else {
+            os.encerrarAVista(req.forma(), req.taxaPercentual(), req.taxaValor(), agora);
+        }
+
+        registrarHistorico(os, anterior, null, agora);
+        return paraResponse(os);
+    }
+
+    @Transactional
+    public OrdemServicoResponse receber(Long id, RecebimentoRequest req) {
+        OrdemServico os = buscarEntidade(id);
+        LocalDate data = req.data() != null ? req.data() : LocalDate.now();
+        os.registrarRecebimento(req.forma(), req.taxaPercentual(), req.taxaValor(), data);
+        return paraResponse(os);
+    }
+
+    @Transactional
+    public OrdemServicoResponse cancelar(Long id, CancelarRequest req) {
+        OrdemServico os = buscarEntidade(id);
+        StatusOs anterior = os.getStatus();
+        os.cancelar(req.motivo());
+        registrarHistorico(os, anterior, req.motivo(), LocalDateTime.now());
+        return paraResponse(os);
+    }
+
+    @Transactional
+    public OrdemServicoResponse reabrir(Long id) {
+        OrdemServico os = buscarEntidade(id);
+        StatusOs anterior = os.getStatus();
+        os.reabrir();
+        registrarHistorico(os, anterior, null, LocalDateTime.now());
+        return paraResponse(os);
+    }
+
+    private void registrarHistorico(OrdemServico os, StatusOs anterior,
+                                    String motivo, LocalDateTime em) {
+        historicoRepository.save(
+                new OsHistoricoStatus(os, anterior, os.getStatus(), motivo, em));
+    }
+
     private OrdemServicoResponse paraResponse(OrdemServico os) {
         var itens = os.getItens().stream()
                 .map(i -> new ItemResponse(
@@ -131,7 +194,18 @@ public class OrdemServicoService {
                 itens,
                 os.getValorTotal(),
                 os.getCustoTotal(),
-                os.getLucro());
+                os.getLucro(),
+                os.getStatus(),
+                os.isAPrazo(),
+                os.getDataEncerramento(),
+                os.getDataVencimento(),
+                os.getFormaPagamento(),
+                os.getTaxaPercentual(),
+                os.getTaxaValor(),
+                os.getDataRecebimento(),
+                os.getMotivoCancelamento(),
+                os.getLucroAposTaxas());
+
     }
 
     private String textoOuNulo(String texto) {

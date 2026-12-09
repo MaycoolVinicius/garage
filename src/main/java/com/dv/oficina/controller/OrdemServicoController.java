@@ -1,7 +1,10 @@
 package com.dv.oficina.controller;
 
 import com.dv.oficina.dto.OrdemServicoResumo;
+import com.dv.oficina.dto.request.CancelarRequest;
+import com.dv.oficina.dto.request.EncerrarRequest;
 import com.dv.oficina.dto.request.OrdemServicoRequest;
+import com.dv.oficina.dto.request.RecebimentoRequest;
 import com.dv.oficina.dto.response.OrdemServicoResponse;
 import com.dv.oficina.service.OrdemServicoService;
 import com.dv.oficina.service.PdfService;
@@ -46,8 +49,32 @@ public class OrdemServicoController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=os-" + id + ".pdf")
                 .body(pdf);
     }
+
     @GetMapping
     public List<OrdemServicoResumo> listar(@RequestParam(required = false) String busca) {
         return ordemServicoService.listar(busca);
+    }
+
+    @PostMapping("/{id}/encerrar")
+    public OrdemServicoResponse encerrar(@PathVariable Long id,
+                                         @Valid @RequestBody EncerrarRequest request) {
+        return ordemServicoService.encerrar(id, request);
+    }
+
+    @PostMapping("/{id}/receber")
+    public OrdemServicoResponse receber(@PathVariable Long id,
+                                        @Valid @RequestBody RecebimentoRequest request) {
+        return ordemServicoService.receber(id, request);
+    }
+
+    @PostMapping("/{id}/cancelar")
+    public OrdemServicoResponse cancelar(@PathVariable Long id,
+                                         @Valid @RequestBody CancelarRequest request) {
+        return ordemServicoService.cancelar(id, request);
+    }
+
+    @PostMapping("/{id}/reabrir")
+    public OrdemServicoResponse reabrir(@PathVariable Long id) {
+        return ordemServicoService.reabrir(id);
     }
 }

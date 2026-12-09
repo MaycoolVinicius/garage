@@ -3,6 +3,7 @@ package com.dv.oficina.service;
 import com.dv.oficina.dto.response.ConfiguracaoResponse;
 import com.dv.oficina.dto.response.ItemResponse;
 import com.dv.oficina.dto.response.OrdemServicoResponse;
+import com.dv.oficina.model.StatusOs;
 import com.dv.oficina.model.TipoItem;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -32,7 +33,18 @@ class PdfServiceTest {
                 List.of(peca),
                 new BigDecimal("100.00"),
                 new BigDecimal("61.37"),
-                new BigDecimal("38.63"));
+                new BigDecimal("38.63"),
+                StatusOs.ABERTA,   // status
+                false,             // aPrazo
+                null,              // dataEncerramento
+                null,              // dataVencimento
+                null,              // formaPagamento
+                null,              // taxaPercentual
+                null,              // taxaValor
+                null,              // dataRecebimento
+                null,              // motivoCancelamento
+                new BigDecimal("60.00")     // mesmo valor do lucro
+                );
 
         ConfiguracaoService configuracaoService = mock(ConfiguracaoService.class);
         when(configuracaoService.buscar()).thenReturn(mock(ConfiguracaoResponse.class));
