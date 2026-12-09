@@ -1,6 +1,7 @@
-package com.dv.oficina.controller;
+package com.dv.oficina.exception;
 
 import com.dv.oficina.dto.ErroResponse;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -26,5 +27,17 @@ public class ApiExceptionHandler {
                 .collect(Collectors.joining(", "));
         return ResponseEntity.badRequest()
                 .body(new ErroResponse("Dados inválidos nos campos: " + campos));
+    }
+
+    @ExceptionHandler(RegraDeNegocioException.class)
+    public ResponseEntity<ErroResponse> regraDeNegocio(RegraDeNegocioException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ErroResponse(e.getMessage()));
+    }
+
+    @ExceptionHandler(DadosInvalidosException.class)
+    public ResponseEntity<ErroResponse> dadosInvalidos(DadosInvalidosException e) {
+        return ResponseEntity.badRequest()
+                .body(new ErroResponse(e.getMessage()));
     }
 }
