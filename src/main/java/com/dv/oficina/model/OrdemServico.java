@@ -1,5 +1,6 @@
 package com.dv.oficina.model;
 
+import com.dv.oficina.exception.RegraDeNegocioException;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -190,7 +191,7 @@ public class OrdemServico {
 
     private void exigirStatus(StatusOs esperado, String acao) {
         if (status != esperado) {
-            throw new IllegalStateException(
+            throw new RegraDeNegocioException(
                     "Não é possível " + acao + " uma OS " + status.name().toLowerCase() + ".");
         }
     }
